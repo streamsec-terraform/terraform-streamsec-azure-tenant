@@ -6,6 +6,7 @@ data "azurerm_resource_group" "this" {
 }
 
 data "streamsec_azure_tenant" "this" {
+  count     = var.read_tenant_token ? 1 : 0
   tenant_id = data.azurerm_client_config.current.tenant_id
 }
 
@@ -84,7 +85,7 @@ resource "azurerm_linux_function_app" "this" {
   client_certificate_enabled    = var.function_certificate_enabled
   virtual_network_subnet_id     = var.function_virtual_network_subnet_id
   app_settings = {
-    API_TOKEN                 = data.streamsec_azure_tenant.this.account_token
+    API_TOKEN                 = var.read_tenant_token ? data.streamsec_azure_tenant.this[0].account_token : var.api_token
     API_URL                   = data.streamsec_host.this.url
     WEBSITE_RUN_FROM_PACKAGE  = "https://github.com/lightlytics/azure-logs-collector/releases/download/1.0.5/network-traffic-collector.zip"
     NETWORK_TRAFFIC_CONTAINER = var.network_traffic_container_name

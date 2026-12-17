@@ -1,0 +1,41 @@
+# Subscriptions
+
+The subscriptions you list. The Event Hub goes in the first, the azurerm provider's subscription.
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.7 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.23 |
+| <a name="requirement_streamsec"></a> [streamsec](#requirement\_streamsec) | >= 1.17.0 |
+
+## Providers
+
+No providers.
+
+## Modules
+
+| Name | Source | Version |
+|------|--------|---------|
+| <a name="module_stream_security"></a> [stream\_security](#module\_stream\_security) | ../../ | n/a |
+
+## Resources
+
+No resources.
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| <a name="input_display_name"></a> [display\_name](#input\_display\_name) | The name of the connection in Stream Security. | `string` | `"Contoso production"` | no |
+| <a name="input_location"></a> [location](#input\_location) | The Azure region of Stream Security's Event Hub and collector. | `string` | `"eastus"` | no |
+| <a name="input_subscription_ids"></a> [subscription\_ids](#input\_subscription\_ids) | The subscriptions Stream Security reads. The Event Hub goes in the first. | `list(string)` | n/a | yes |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| <a name="output_connection_id"></a> [connection\_id](#output\_connection\_id) | The Stream Security ID of the connection. |
+<!-- END_TF_DOCS -->
