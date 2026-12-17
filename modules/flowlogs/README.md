@@ -37,6 +37,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
+| <a name="input_api_token"></a> [api\_token](#input\_api\_token) | The token the function reports to Stream Security with when `read_tenant_token` is false. | `string` | `null` | no |
 | <a name="input_application_insights_name"></a> [application\_insights\_name](#input\_application\_insights\_name) | The name of the Application Insights instance to create. | `string` | `"appi-stream-flowlogs"` | no |
 | <a name="input_application_insights_tags"></a> [application\_insights\_tags](#input\_application\_insights\_tags) | The tags to apply to the Application Insights instance. | `map(string)` | `{}` | no |
 | <a name="input_create_application_insights"></a> [create\_application\_insights](#input\_create\_application\_insights) | Whether to create a new Application Insights instance for the Stream Security Azure resources. | `bool` | `true` | no |
@@ -54,6 +55,7 @@ No modules.
 | <a name="input_function_virtual_network_subnet_id"></a> [function\_virtual\_network\_subnet\_id](#input\_function\_virtual\_network\_subnet\_id) | The ID of the subnet to connect the Function App to. | `string` | `null` | no |
 | <a name="input_location"></a> [location](#input\_location) | The location to create the Stream Security Azure resources in. | `string` | `"East US"` | no |
 | <a name="input_network_traffic_container_name"></a> [network\_traffic\_container\_name](#input\_network\_traffic\_container\_name) | The name of the Storage Account container to store the network traffic logs in. | `string` | `"insights-logs-flowlogflowevent"` | no |
+| <a name="input_read_tenant_token"></a> [read\_tenant\_token](#input\_read\_tenant\_token) | Whether the function reports with the token of the tenant connected by the 1.x root module, read with the `streamsec_azure_tenant` data source. false: it reports with `api_token`. | `bool` | `true` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | The name of the resource group to create the Stream Security Azure resources in. | `string` | `"rg-stream-flowlogs"` | no |
 | <a name="input_resource_group_tags"></a> [resource\_group\_tags](#input\_resource\_group\_tags) | The tags to apply to the resource group. | `map(string)` | `{}` | no |
 | <a name="input_service_plan_id"></a> [service\_plan\_id](#input\_service\_plan\_id) | The ID of the Service Plan to use for the Function App. If not provided, a new Service Plan will be created. | `string` | `null` | no |
