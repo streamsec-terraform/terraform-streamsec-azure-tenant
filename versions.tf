@@ -1,10 +1,10 @@
 terraform {
-  required_version = ">= 1.0"
+  required_version = ">= 1.7"
 
   required_providers {
     streamsec = {
       source  = "streamsec-terraform/streamsec"
-      version = ">= 1.13.2"
+      version = ">= 1.17.0"
     }
     azuread = {
       source  = "hashicorp/azuread"
@@ -12,11 +12,11 @@ terraform {
     }
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = ">= 4.0"
+      version = ">= 4.23"
     }
-    time = {
-      source  = "hashicorp/time"
-      version = ">= 0.11"
+    azapi = {
+      source  = "azure/azapi"
+      version = ">= 2.0"
     }
   }
 }

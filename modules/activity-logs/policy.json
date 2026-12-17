@@ -1,0 +1,315 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-08-01/managementGroupDeploymentTemplate.json#",
+  "contentVersion": "2.0.0.0",
+  "parameters": {
+    "shortId": {
+      "type": "string",
+      "metadata": {
+        "description": "The connection's short ID; names the policy assignment streamsec-<shortId>"
+      }
+    },
+    "eventHubAuthorizationRuleId": {
+      "type": "string"
+    },
+    "eventHubName": {
+      "type": "string",
+      "defaultValue": "lightlytics-cloud-events"
+    },
+    "excludedSubscriptionIds": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Subscriptions left out of real-time logs"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[deployment().location]"
+    }
+  },
+  "variables": {
+    "definitionName": "streamsec-send-activity-logs",
+    "assignmentName": "[concat('streamsec-', parameters('shortId'))]",
+    "assignmentId": "[extensionResourceId(managementGroup().id, 'Microsoft.Authorization/policyAssignments', variables('assignmentName'))]",
+    "policyRoleId": "[guid(managementGroup().id, parameters('shortId'), 'streamsec-activity-policy')]",
+    "hubRule": "[split(parameters('eventHubAuthorizationRuleId'), '/')]",
+    "copy": [
+      {
+        "name": "notScopes",
+        "count": "[length(parameters('excludedSubscriptionIds'))]",
+        "input": "[concat('/subscriptions/', parameters('excludedSubscriptionIds')[copyIndex('notScopes')])]"
+      }
+    ]
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Authorization/roleDefinitions",
+      "apiVersion": "2022-04-01",
+      "name": "[variables('policyRoleId')]",
+      "properties": {
+        "roleName": "[concat('Stream Security activity-log policy ', parameters('shortId'), ' ', managementGroup().name)]",
+        "description": "Lets Stream Security's activity-log policy add its diagnostic setting to new subscriptions",
+        "type": "CustomRole",
+        "permissions": [
+          {
+            "actions": [
+              "Microsoft.Insights/diagnosticSettings/read",
+              "Microsoft.Insights/diagnosticSettings/write",
+              "Microsoft.Insights/register/action",
+              "Microsoft.Resources/deployments/read",
+              "Microsoft.Resources/deployments/write",
+              "Microsoft.Resources/deployments/validate/action",
+              "Microsoft.Resources/deployments/operationstatuses/read"
+            ]
+          }
+        ],
+        "assignableScopes": [
+          "[managementGroup().id]"
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/policyDefinitions",
+      "apiVersion": "2023-04-01",
+      "name": "[variables('definitionName')]",
+      "properties": {
+        "policyType": "Custom",
+        "mode": "All",
+        "displayName": "Stream Security: send activity logs",
+        "description": "Sends each subscription's Administrative activity log to Stream Security's Event Hub",
+        "metadata": {
+          "category": "Monitoring"
+        },
+        "parameters": {
+          "eventHubAuthorizationRuleId": {
+            "type": "String"
+          },
+          "eventHubName": {
+            "type": "String"
+          }
+        },
+        "policyRule": {
+          "if": {
+            "field": "type",
+            "equals": "Microsoft.Resources/subscriptions"
+          },
+          "then": {
+            "effect": "deployIfNotExists",
+            "details": {
+              "type": "Microsoft.Insights/diagnosticSettings",
+              "deploymentScope": "subscription",
+              "existenceScope": "subscription",
+              "roleDefinitionIds": [
+                "[concat('/providers/Microsoft.Authorization/roleDefinitions/', variables('policyRoleId'))]"
+              ],
+              "existenceCondition": {
+                "allOf": [
+                  {
+                    "field": "Microsoft.Insights/diagnosticSettings/eventHubAuthorizationRuleId",
+                    "equals": "[[parameters('eventHubAuthorizationRuleId')]"
+                  },
+                  {
+                    "field": "Microsoft.Insights/diagnosticSettings/eventHubName",
+                    "equals": "[[parameters('eventHubName')]"
+                  },
+                  {
+                    "count": {
+                      "field": "Microsoft.Insights/diagnosticSettings/logs[*]",
+                      "where": {
+                        "allOf": [
+                          {
+                            "field": "Microsoft.Insights/diagnosticSettings/logs[*].category",
+                            "equals": "Administrative"
+                          },
+                          {
+                            "field": "Microsoft.Insights/diagnosticSettings/logs[*].enabled",
+                            "equals": "true"
+                          }
+                        ]
+                      }
+                    },
+                    "greater": 0
+                  }
+                ]
+              },
+              "deployment": {
+                "location": "[parameters('location')]",
+                "properties": {
+                  "mode": "incremental",
+                  "parameters": {
+                    "eventHubAuthorizationRuleId": {
+                      "value": "[[parameters('eventHubAuthorizationRuleId')]"
+                    },
+                    "eventHubName": {
+                      "value": "[[parameters('eventHubName')]"
+                    }
+                  },
+                  "template": {
+                    "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+                    "contentVersion": "2.0.0.0",
+                    "parameters": {
+                      "eventHubAuthorizationRuleId": {
+                        "type": "string"
+                      },
+                      "eventHubName": {
+                        "type": "string"
+                      }
+                    },
+                    "resources": [
+                      {
+                        "type": "Microsoft.Insights/diagnosticSettings",
+                        "apiVersion": "2021-05-01-preview",
+                        "name": "streamsec-activity",
+                        "properties": {
+                          "eventHubAuthorizationRuleId": "[[parameters('eventHubAuthorizationRuleId')]",
+                          "eventHubName": "[[parameters('eventHubName')]",
+                          "logs": [
+                            {
+                              "category": "Administrative",
+                              "enabled": true
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/policyAssignments",
+      "apiVersion": "2023-04-01",
+      "name": "[variables('assignmentName')]",
+      "location": "[parameters('location')]",
+      "dependsOn": [
+        "[extensionResourceId(managementGroup().id, 'Microsoft.Authorization/policyDefinitions', variables('definitionName'))]"
+      ],
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "displayName": "Stream Security: send activity logs",
+        "policyDefinitionId": "[extensionResourceId(managementGroup().id, 'Microsoft.Authorization/policyDefinitions', variables('definitionName'))]",
+        "notScopes": "[variables('notScopes')]",
+        "parameters": {
+          "eventHubAuthorizationRuleId": {
+            "value": "[parameters('eventHubAuthorizationRuleId')]"
+          },
+          "eventHubName": {
+            "value": "[parameters('eventHubName')]"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "[concat('streamsec-', parameters('shortId'), '-policy-role')]",
+      "location": "[parameters('location')]",
+      "dependsOn": [
+        "[variables('policyRoleId')]",
+        "[variables('assignmentId')]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "principalId": {
+            "value": "[reference(variables('assignmentId'), '2023-04-01', 'Full').identity.principalId]"
+          },
+          "roleDefinitionId": {
+            "value": "[tenantResourceId('Microsoft.Authorization/roleDefinitions', variables('policyRoleId'))]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-08-01/managementGroupDeploymentTemplate.json#",
+          "contentVersion": "2.0.0.0",
+          "parameters": {
+            "principalId": {
+              "type": "string"
+            },
+            "roleDefinitionId": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(managementGroup().id, parameters('principalId'), parameters('roleDefinitionId'))]",
+              "properties": {
+                "roleDefinitionId": "[parameters('roleDefinitionId')]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "[concat('streamsec-', parameters('shortId'), '-policy-keys-', uniqueString(managementGroup().id))]",
+      "subscriptionId": "[variables('hubRule')[2]]",
+      "resourceGroup": "[variables('hubRule')[4]]",
+      "dependsOn": [
+        "[variables('assignmentId')]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "principalId": {
+            "value": "[reference(variables('assignmentId'), '2023-04-01', 'Full').identity.principalId]"
+          },
+          "namespaceName": {
+            "value": "[variables('hubRule')[8]]"
+          },
+          "ruleName": {
+            "value": "[variables('hubRule')[10]]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "2.0.0.0",
+          "parameters": {
+            "principalId": {
+              "type": "string"
+            },
+            "namespaceName": {
+              "type": "string"
+            },
+            "ruleName": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "listKeysRoleId": "[resourceId('Microsoft.Authorization/roleDefinitions', guid(resourceGroup().id, 'streamsec-list-keys'))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(parameters('namespaceName'), parameters('principalId'), variables('listKeysRoleId'))]",
+              "scope": "[format('Microsoft.EventHub/namespaces/{0}/authorizationRules/{1}', parameters('namespaceName'), parameters('ruleName'))]",
+              "properties": {
+                "roleDefinitionId": "[variables('listKeysRoleId')]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
