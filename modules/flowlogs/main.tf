@@ -86,7 +86,7 @@ resource "azurerm_linux_function_app" "this" {
   app_settings = {
     API_TOKEN                 = data.streamsec_azure_tenant.this.account_token
     API_URL                   = data.streamsec_host.this.url
-    WEBSITE_RUN_FROM_PACKAGE  = "https://github.com/lightlytics/azure-logs-collector/releases/download/1.0.5/network-traffic-collector.zip"
+    WEBSITE_RUN_FROM_PACKAGE  = "https://github.com/lightlytics/azure-logs-collector/releases/download/1.0.6/network-traffic-collector.zip"
     NETWORK_TRAFFIC_CONTAINER = var.network_traffic_container_name
   }
 
