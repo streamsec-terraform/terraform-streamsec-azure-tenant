@@ -8,6 +8,19 @@ variable "network_traffic_container_name" {
   default     = "insights-logs-flowlogflowevent"
 }
 
+variable "read_tenant_token" {
+  description = "Whether the function reports with the token of the tenant connected by the 1.x root module, read with the `streamsec_azure_tenant` data source. false: it reports with `api_token`."
+  type        = bool
+  default     = true
+}
+
+variable "api_token" {
+  description = "The token the function reports to Stream Security with when `read_tenant_token` is false."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 ################################################################################
 # Flow Logs Resource Group Variables
 ################################################################################
