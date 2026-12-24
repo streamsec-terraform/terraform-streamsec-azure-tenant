@@ -256,10 +256,11 @@ resource "azurerm_container_app_job" "orchestrator" {
 
   template {
     container {
-      name   = local.scanner_container_name
-      image  = var.scanner_image
-      cpu    = 2
-      memory = "4Gi"
+      name  = local.scanner_container_name
+      image = var.scanner_image
+      # It only plans the scan and starts the workers, which do the reading.
+      cpu    = 0.5
+      memory = "1Gi"
 
       dynamic "env" {
         for_each = local.orchestrator_env
