@@ -169,10 +169,10 @@ run "jobs_match_the_arm_template" {
       azurerm_container_app_job.orchestrator.schedule_trigger_config[0].cron_expression == "0 3 * * *",
       azurerm_container_app_job.orchestrator.schedule_trigger_config[0].parallelism == 1,
       length(azurerm_container_app_job.orchestrator.manual_trigger_config) == 0,
-      azurerm_container_app_job.orchestrator.template[0].container[0].cpu == 2,
-      azurerm_container_app_job.orchestrator.template[0].container[0].memory == "4Gi",
+      azurerm_container_app_job.orchestrator.template[0].container[0].cpu == 0.5,
+      azurerm_container_app_job.orchestrator.template[0].container[0].memory == "1Gi",
     ])
-    error_message = "The orchestrator must be a scheduled job: daily at 03:00, 21600s timeout, 2 CPU and 4Gi."
+    error_message = "The orchestrator must be a scheduled job: daily at 03:00, 21600s timeout, 0.5 CPU and 1Gi."
   }
 
   # The orchestrator overrides the worker's container by name when it starts a shard.
