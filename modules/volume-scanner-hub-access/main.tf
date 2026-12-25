@@ -58,6 +58,7 @@ resource "azurerm_role_definition" "target" {
       "Microsoft.Web/sites/read",
       "Microsoft.Web/sites/sitecontainers/Read",
       "Microsoft.ContainerInstance/containerGroups/read",
+      "Microsoft.ContainerRegistry/registries/read",
     ]
   }
 

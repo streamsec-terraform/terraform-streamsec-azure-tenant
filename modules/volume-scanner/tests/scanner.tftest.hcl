@@ -444,9 +444,10 @@ run "custom_role_has_the_arm_templates_actions" {
         "Microsoft.Web/sites/read",
         "Microsoft.Web/sites/sitecontainers/Read",
         "Microsoft.ContainerInstance/containerGroups/read",
+        "Microsoft.ContainerRegistry/registries/read",
       ]),
     ])
-    error_message = "The custom role must carry exactly the ARM template's 19 actions, at subscription scope."
+    error_message = "The custom role must carry exactly the ARM template's 20 actions, at subscription scope."
   }
 
   assert {

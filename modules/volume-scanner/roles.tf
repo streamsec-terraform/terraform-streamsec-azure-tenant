@@ -29,6 +29,7 @@ resource "azurerm_role_definition" "scanner" {
       "Microsoft.Web/sites/read",
       "Microsoft.Web/sites/sitecontainers/Read",
       "Microsoft.ContainerInstance/containerGroups/read",
+      "Microsoft.ContainerRegistry/registries/read",
     ]
   }
 
