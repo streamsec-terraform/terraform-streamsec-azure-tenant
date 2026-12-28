@@ -84,7 +84,7 @@ run "default_plan_creates_the_whole_scanner" {
     condition = alltrue([
       streamsec_azure_volume_scanner_ack.this.account_id == "0123456789abcdef01234567",
       streamsec_azure_volume_scanner_ack.this.subscription_id == "00000000-0000-0000-0000-000000000000",
-      streamsec_azure_volume_scanner_ack.this.module_version == "1.8.0",
+      streamsec_azure_volume_scanner_ack.this.module_version == "1.9.0",
       streamsec_azure_volume_scanner_ack.this.resource_group == "streamsec-scanner-tf-00000000",
     ])
     error_message = "The acknowledgement must name the tenant, the subscription, the module version and the resource group."
@@ -765,6 +765,194 @@ run "unrelated_jobs_do_not_trip_the_guard" {
     condition     = azurerm_resource_group.this.name == "streamsec-scanner-tf-00000000"
     error_message = "Only a job named streamsec-scanner-orchestrator is another scanner."
   }
+}
+
+################################################################################
+# Scanner release
+################################################################################
+
+run "scanner_version_latest_keeps_the_image_as_given" {
+  command = plan
+
+  variables {
+    scanner_image = "streamsecpublic.azurecr.io/volume-scanner:v0.5.60"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:v0.5.60"
+    ])
+    error_message = "With scanner_version left at latest, both jobs must run scanner_image unchanged."
+  }
+}
+
+run "scanner_version_pins_the_default_image" {
+  command = plan
+
+  variables {
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:v0.5.62"
+    ])
+    error_message = "A pinned scanner_version must replace the default image's tag in both jobs."
+  }
+}
+
+run "scanner_version_replaces_a_mirrored_images_tag" {
+  command = plan
+
+  variables {
+    scanner_image   = "registry.example.com/stream/volume-scanner:latest"
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "registry.example.com/stream/volume-scanner:v0.5.62"
+    ])
+    error_message = "A pinned scanner_version must replace a mirrored image's tag and keep its registry."
+  }
+}
+
+run "scanner_version_keeps_a_registry_port" {
+  command = plan
+
+  variables {
+    scanner_image   = "registry.example.com:5000/scanner:1.0"
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "registry.example.com:5000/scanner:v0.5.62"
+    ])
+    error_message = "A pinned scanner_version must replace the tag, not the registry's port."
+  }
+}
+
+run "scanner_version_tags_an_untagged_image_behind_a_port" {
+  command = plan
+
+  variables {
+    scanner_image   = "registry.example.com:5000/scanner"
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "registry.example.com:5000/scanner:v0.5.62"
+    ])
+    error_message = "An untagged image behind a registry port must keep the port and gain the pinned tag."
+  }
+}
+
+run "scanner_version_replaces_a_digest" {
+  command = plan
+
+  variables {
+    scanner_image   = "streamsecpublic.azurecr.io/volume-scanner@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:v0.5.62"
+    ])
+    error_message = "A pinned scanner_version must replace the image's digest."
+  }
+}
+
+run "scanner_version_replaces_a_tag_and_digest" {
+  command = plan
+
+  variables {
+    scanner_image   = "streamsecpublic.azurecr.io/volume-scanner:latest@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:v0.5.62"
+    ])
+    error_message = "A pinned scanner_version must replace both the image's tag and its digest."
+  }
+}
+
+run "scanner_version_replaces_any_digest_algorithm" {
+  command = plan
+
+  variables {
+    scanner_image   = "streamsecpublic.azurecr.io/volume-scanner:mirror@sha3-256:0123456789abcdef"
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:v0.5.62"
+    ])
+    error_message = "A pinned scanner_version must replace a digest whatever its algorithm."
+  }
+}
+
+run "scanner_version_rejects_an_overlong_version" {
+  command = plan
+
+  variables {
+    scanner_version = "v1.2.12345678901"
+  }
+
+  expect_failures = [var.scanner_version]
+}
+
+run "scanner_version_rejects_a_partial_version" {
+  command = plan
+
+  variables {
+    scanner_version = "v0.5"
+  }
+
+  expect_failures = [var.scanner_version]
+}
+
+run "scanner_version_rejects_a_tag_without_v" {
+  command = plan
+
+  variables {
+    scanner_version = "0.5.62"
+  }
+
+  expect_failures = [var.scanner_version]
+}
+
+run "scanner_version_rejects_a_pre_release_tag" {
+  command = plan
+
+  variables {
+    scanner_version = "v0.5.63-rc.1"
+  }
+
+  expect_failures = [var.scanner_version]
+}
+
+run "scanner_version_rejects_an_empty_value" {
+  command = plan
+
+  variables {
+    scanner_version = ""
+  }
+
+  expect_failures = [var.scanner_version]
 }
 
 ################################################################################

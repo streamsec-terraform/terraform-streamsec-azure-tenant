@@ -62,7 +62,7 @@ variable "resource_group_name" {
 }
 
 variable "scanner_image" {
-  description = "The scanner container image. Pin a release tag to control upgrades."
+  description = "The scanner container image. To pin a release, set `scanner_version`."
   type        = string
   default     = "streamsecpublic.azurecr.io/volume-scanner:latest"
   nullable    = false
@@ -70,6 +70,18 @@ variable "scanner_image" {
   validation {
     condition     = trimspace(var.scanner_image) != ""
     error_message = "scanner_image must not be blank."
+  }
+}
+
+variable "scanner_version" {
+  description = "The scanner release to run: `latest` (the default) runs `scanner_image` as given; a release tag such as `v0.5.62` replaces its tag or digest, keeping its registry and repository."
+  type        = string
+  default     = "latest"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^(latest|v[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9})$", var.scanner_version))
+    error_message = "scanner_version must be latest or a release tag such as v0.5.62."
   }
 }
 
