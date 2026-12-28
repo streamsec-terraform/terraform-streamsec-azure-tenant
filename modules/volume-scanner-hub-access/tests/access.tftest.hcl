@@ -134,6 +134,7 @@ run "the_target_role_reads_and_snapshots_but_starts_no_jobs" {
       "Microsoft.Web/sites/read",
       "Microsoft.Web/sites/sitecontainers/Read",
       "Microsoft.ContainerInstance/containerGroups/read",
+      "Microsoft.ContainerRegistry/registries/read",
     ])
     error_message = "The target role must grant exactly the scanner's reads and snapshot actions, as the console's access template does: nothing more."
   }

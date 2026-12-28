@@ -169,10 +169,10 @@ run "jobs_match_the_arm_template" {
       azurerm_container_app_job.orchestrator.schedule_trigger_config[0].cron_expression == "0 3 * * *",
       azurerm_container_app_job.orchestrator.schedule_trigger_config[0].parallelism == 1,
       length(azurerm_container_app_job.orchestrator.manual_trigger_config) == 0,
-      azurerm_container_app_job.orchestrator.template[0].container[0].cpu == 2,
-      azurerm_container_app_job.orchestrator.template[0].container[0].memory == "4Gi",
+      azurerm_container_app_job.orchestrator.template[0].container[0].cpu == 0.5,
+      azurerm_container_app_job.orchestrator.template[0].container[0].memory == "1Gi",
     ])
-    error_message = "The orchestrator must be a scheduled job: daily at 03:00, 21600s timeout, 2 CPU and 4Gi."
+    error_message = "The orchestrator must be a scheduled job: daily at 03:00, 21600s timeout, 0.5 CPU and 1Gi."
   }
 
   # The orchestrator overrides the worker's container by name when it starts a shard.
@@ -280,12 +280,12 @@ run "worker_environment_is_the_arm_templates_plus_kubernetes_volumes" {
   }
 }
 
-run "orchestrator_environment_is_the_arm_templates" {
+run "orchestrator_environment_is_the_arm_templates_plus_stopped_vms" {
   command = apply
 
   assert {
     condition = (
-      length(azurerm_container_app_job.orchestrator.template[0].container[0].env) == 14 &&
+      length(azurerm_container_app_job.orchestrator.template[0].container[0].env) == 16 &&
       toset([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : e.name]) == toset([
         "COLLECTOR_PROVIDER",
         "COLLECTOR_ROLE",
@@ -296,6 +296,8 @@ run "orchestrator_environment_is_the_arm_templates" {
         "COLLECTOR_SHARD_SIZE",
         "COLLECTOR_MAX_CONCURRENT_SHARDS",
         "COLLECTOR_WORKLOAD_KINDS",
+        "COLLECTOR_SCAN_STOPPED_VMS",
+        "COLLECTOR_STOPPED_VM_SCAN_DAY",
         "COLLECTOR_TENANT_NAME",
         "COLLECTOR_CUSTOMER_ID",
         "COLLECTOR_STREAM_SCAN_URL",
@@ -303,7 +305,7 @@ run "orchestrator_environment_is_the_arm_templates" {
         "COLLECTOR_STREAM_SCAN_WORKSPACE",
       ])
     )
-    error_message = "The orchestrator's environment must be exactly the ARM template's."
+    error_message = "The orchestrator's environment must be exactly the ARM template's, plus COLLECTOR_SCAN_STOPPED_VMS and COLLECTOR_STOPPED_VM_SCAN_DAY."
   }
 
   assert {
@@ -342,6 +344,14 @@ run "scan_options_default_to_the_consoles" {
     ])
     error_message = "Scan options must default to the console's: language packages and data volumes on, the rest off."
   }
+
+  assert {
+    condition = alltrue([
+      for pair in ["COLLECTOR_SCAN_STOPPED_VMS=false", "COLLECTOR_STOPPED_VM_SCAN_DAY=Sunday"] :
+      contains([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : "${e.name}=${coalesce(e.value, "-")}"], pair)
+    ])
+    error_message = "Stopped VMs must be off by default, with Sunday as their scan day."
+  }
 }
 
 run "scan_options_reach_the_worker" {
@@ -354,6 +364,8 @@ run "scan_options_reach_the_worker" {
     scan_secrets            = true
     scan_data_volumes       = false
     scan_kubernetes_volumes = true
+    scan_stopped_vms        = true
+    stopped_vm_scan_day     = "Wednesday"
     shard_size              = 250
     max_concurrent_shards   = 25
   }
@@ -375,16 +387,21 @@ run "scan_options_reach_the_worker" {
 
   assert {
     condition = alltrue([
-      for pair in ["COLLECTOR_SHARD_SIZE=250", "COLLECTOR_MAX_CONCURRENT_SHARDS=25"] :
+      for pair in [
+        "COLLECTOR_SHARD_SIZE=250",
+        "COLLECTOR_MAX_CONCURRENT_SHARDS=25",
+        "COLLECTOR_SCAN_STOPPED_VMS=true",
+        "COLLECTOR_STOPPED_VM_SCAN_DAY=Wednesday",
+      ] :
       contains([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : "${e.name}=${coalesce(e.value, "-")}"], pair)
     ])
-    error_message = "shard_size and max_concurrent_shards must reach the orchestrator's environment."
+    error_message = "shard_size, max_concurrent_shards and the stopped-VM options must reach the orchestrator's environment."
   }
 
-  # The orchestrator hands the worker's environment to every execution it starts.
+  # The orchestrator hands the worker's environment to every execution it starts; it lists the VMs itself.
   assert {
-    condition     = length([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : e if startswith(e.name, "COLLECTOR_SCAN_")]) == 0
-    error_message = "Scan options belong on the worker only, as in the ARM template."
+    condition     = [for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : e.name if startswith(e.name, "COLLECTOR_SCAN_")] == ["COLLECTOR_SCAN_STOPPED_VMS"]
+    error_message = "Scan options belong on the worker only, as in the ARM template, except the stopped-VM switch the orchestrator's VM listing reads."
   }
 }
 
@@ -444,9 +461,10 @@ run "custom_role_has_the_arm_templates_actions" {
         "Microsoft.Web/sites/read",
         "Microsoft.Web/sites/sitecontainers/Read",
         "Microsoft.ContainerInstance/containerGroups/read",
+        "Microsoft.ContainerRegistry/registries/read",
       ]),
     ])
-    error_message = "The custom role must carry exactly the ARM template's 19 actions, at subscription scope."
+    error_message = "The custom role must carry exactly the ARM template's 20 actions, at subscription scope."
   }
 
   assert {
@@ -781,6 +799,17 @@ run "fractional_shard_size_is_rejected" {
   }
 
   expect_failures = [var.shard_size]
+}
+
+# The scanner would fall back to Sunday on a name it can't read.
+run "stopped_vm_scan_day_rejects_a_non_weekday" {
+  command = plan
+
+  variables {
+    stopped_vm_scan_day = "Funday"
+  }
+
+  expect_failures = [var.stopped_vm_scan_day]
 }
 
 run "max_concurrent_shards_below_one_is_rejected" {

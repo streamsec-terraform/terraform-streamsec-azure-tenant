@@ -180,6 +180,25 @@ variable "scan_kubernetes_volumes" {
   nullable    = false
 }
 
+variable "scan_stopped_vms" {
+  description = "Whether to also scan stopped and deallocated VMs, once a week, in each scan that starts on `stopped_vm_scan_day`. Each of those scans snapshots a stopped VM's disks in full, as its earlier snapshot has aged out, which adds snapshot cost and scan time."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "stopped_vm_scan_day" {
+  description = "The weekday, in UTC, whose scans include stopped VMs when `scan_stopped_vms` is true: Sunday to Saturday. Pick a day `schedule_cron_expression` runs on; a schedule that runs more than once a day scans them in each run that day."
+  type        = string
+  default     = "Sunday"
+  nullable    = false
+
+  validation {
+    condition     = contains(["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], lower(var.stopped_vm_scan_day))
+    error_message = "stopped_vm_scan_day must be a weekday name from Sunday to Saturday (any case)."
+  }
+}
+
 ################################################################################
 # Schedule and Coexistence
 ################################################################################

@@ -95,6 +95,9 @@ locals {
     { name = "COLLECTOR_AZURE_CONTAINER_APP_JOB", value = azurerm_container_app_job.worker.name },
     { name = "COLLECTOR_SHARD_SIZE", value = tostring(var.shard_size) },
     { name = "COLLECTOR_MAX_CONCURRENT_SHARDS", value = tostring(var.max_concurrent_shards) },
+    # the orchestrator lists the VMs, so only it decides when stopped ones are included
+    { name = "COLLECTOR_SCAN_STOPPED_VMS", value = tostring(var.scan_stopped_vms) },
+    { name = "COLLECTOR_STOPPED_VM_SCAN_DAY", value = var.stopped_vm_scan_day },
     # always set: an empty value turns workload scanning off
     { name = "COLLECTOR_WORKLOAD_KINDS", value = join(",", local.workload_kind_list) },
   ])
@@ -256,10 +259,11 @@ resource "azurerm_container_app_job" "orchestrator" {
 
   template {
     container {
-      name   = local.scanner_container_name
-      image  = var.scanner_image
-      cpu    = 2
-      memory = "4Gi"
+      name  = local.scanner_container_name
+      image = var.scanner_image
+      # It only plans the scan and starts the workers, which do the reading.
+      cpu    = 0.5
+      memory = "1Gi"
 
       dynamic "env" {
         for_each = local.orchestrator_env
