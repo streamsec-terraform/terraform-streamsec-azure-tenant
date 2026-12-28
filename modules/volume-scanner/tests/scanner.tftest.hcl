@@ -84,7 +84,7 @@ run "default_plan_creates_the_whole_scanner" {
     condition = alltrue([
       streamsec_azure_volume_scanner_ack.this.account_id == "0123456789abcdef01234567",
       streamsec_azure_volume_scanner_ack.this.subscription_id == "00000000-0000-0000-0000-000000000000",
-      streamsec_azure_volume_scanner_ack.this.module_version == "1.8.0",
+      streamsec_azure_volume_scanner_ack.this.module_version == "1.9.0",
       streamsec_azure_volume_scanner_ack.this.resource_group == "streamsec-scanner-tf-00000000",
     ])
     error_message = "The acknowledgement must name the tenant, the subscription, the module version and the resource group."
