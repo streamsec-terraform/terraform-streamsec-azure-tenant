@@ -774,10 +774,14 @@ run "unrelated_jobs_do_not_trip_the_guard" {
 run "scanner_version_latest_keeps_the_image_as_given" {
   command = plan
 
+  variables {
+    scanner_image = "streamsecpublic.azurecr.io/volume-scanner:v0.5.60"
+  }
+
   assert {
     condition = alltrue([
       for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
-      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:latest"
+      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:v0.5.60"
     ])
     error_message = "With scanner_version left at latest, both jobs must run scanner_image unchanged."
   }
@@ -882,6 +886,33 @@ run "scanner_version_replaces_a_tag_and_digest" {
     ])
     error_message = "A pinned scanner_version must replace both the image's tag and its digest."
   }
+}
+
+run "scanner_version_replaces_any_digest_algorithm" {
+  command = plan
+
+  variables {
+    scanner_image   = "streamsecpublic.azurecr.io/volume-scanner:mirror@sha3-256:0123456789abcdef"
+    scanner_version = "v0.5.62"
+  }
+
+  assert {
+    condition = alltrue([
+      for job in [azurerm_container_app_job.worker, azurerm_container_app_job.orchestrator] :
+      job.template[0].container[0].image == "streamsecpublic.azurecr.io/volume-scanner:v0.5.62"
+    ])
+    error_message = "A pinned scanner_version must replace a digest whatever its algorithm."
+  }
+}
+
+run "scanner_version_rejects_an_overlong_version" {
+  command = plan
+
+  variables {
+    scanner_version = "v1.2.12345678901"
+  }
+
+  expect_failures = [var.scanner_version]
 }
 
 run "scanner_version_rejects_a_partial_version" {
