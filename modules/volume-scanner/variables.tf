@@ -73,6 +73,18 @@ variable "scanner_image" {
   }
 }
 
+variable "scanner_version" {
+  description = "The scanner release to run: `latest` (the default) follows each new release; a release tag such as `v0.5.62` pins that release, keeping `scanner_image`'s registry and repository."
+  type        = string
+  default     = "latest"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^(latest|v[0-9]+\\.[0-9]+\\.[0-9]+)$", var.scanner_version))
+    error_message = "scanner_version must be latest or a release tag such as v0.5.62."
+  }
+}
+
 variable "network_mode" {
   description = "Whether to create a new VNet with a NAT gateway for the scanner (`create_new`) or to use an existing subnet (`use_existing`)."
   type        = string

@@ -59,6 +59,9 @@ locals {
 
   customer_id = trimspace(var.customer_id)
 
+  # a pin swaps scanner_image's tag or digest; a registry port is followed by "/", so it stays
+  scanner_image = var.scanner_version == "latest" ? var.scanner_image : "${replace(replace(var.scanner_image, "/@sha256:[0-9a-f]+$/", ""), "/:[^/:]+$/", "")}:${var.scanner_version}"
+
   workload_kind_list     = [for kind in split(",", var.workload_kinds) : trimspace(kind) if trimspace(kind) != ""]
   scan_workloads         = length(local.workload_kind_list) > 0
   scan_function_packages = contains(local.workload_kind_list, "azurefunctions")
@@ -198,7 +201,7 @@ resource "azurerm_container_app_job" "worker" {
   template {
     container {
       name   = local.scanner_container_name
-      image  = var.scanner_image
+      image  = local.scanner_image
       cpu    = 4
       memory = "8Gi"
 
@@ -260,7 +263,7 @@ resource "azurerm_container_app_job" "orchestrator" {
   template {
     container {
       name  = local.scanner_container_name
-      image = var.scanner_image
+      image = local.scanner_image
       # It only plans the scan and starts the workers, which do the reading.
       cpu    = 0.5
       memory = "1Gi"

@@ -6,6 +6,7 @@
 - The `Microsoft.App`, `Microsoft.OperationalInsights`, `Microsoft.Network` and `Microsoft.ManagedIdentity` resource providers must be registered in the subscription.
 - Don't deploy the module in a subscription that has the scanner from the console's ARM template: delete that deployment's resource group first.
 - To have this scanner also scan other subscriptions of the tenant, as a hub, grant its managed identity access there with [`modules/volume-scanner-hub-access`](../volume-scanner-hub-access), then choose them in Stream Security.
+- The scanner runs the latest release by default. To stay on one release, set `scanner_version` to its tag, such as `v0.5.62`. It replaces the tag of `scanner_image`, so a mirrored image needs that tag in the mirror.
 - The collection token is stored in the Terraform state and in plan files.
 - `terraform destroy` removes the scanner and reports it uninstalled. Destroy the scanner before disconnecting the tenant, or run `terraform destroy -refresh=false`. Disk snapshots left behind by an interrupted scan are not managed by Terraform.
 
@@ -81,6 +82,7 @@ No modules.
 | <a name="input_scan_secrets"></a> [scan\_secrets](#input\_scan\_secrets) | Whether to scan for secrets on disk. Increases scan duration. | `bool` | `false` | no |
 | <a name="input_scan_stopped_vms"></a> [scan\_stopped\_vms](#input\_scan\_stopped\_vms) | Whether to also scan stopped and deallocated VMs, once a week, in each scan that starts on `stopped_vm_scan_day`. Each of those scans snapshots a stopped VM's disks in full, as its earlier snapshot has aged out, which adds snapshot cost and scan time. | `bool` | `false` | no |
 | <a name="input_scanner_image"></a> [scanner\_image](#input\_scanner\_image) | The scanner container image. Pin a release tag to control upgrades. | `string` | `"streamsecpublic.azurecr.io/volume-scanner:latest"` | no |
+| <a name="input_scanner_version"></a> [scanner\_version](#input\_scanner\_version) | The scanner release to run: `latest` (the default) follows each new release; a release tag such as `v0.5.62` pins that release, keeping `scanner_image`'s registry and repository. | `string` | `"latest"` | no |
 | <a name="input_schedule_cron_expression"></a> [schedule\_cron\_expression](#input\_schedule\_cron\_expression) | The scan schedule, as a cron expression in UTC. | `string` | `"0 3 * * *"` | no |
 | <a name="input_shard_size"></a> [shard\_size](#input\_shard\_size) | The number of VMs each worker execution scans. | `number` | `100` | no |
 | <a name="input_stopped_vm_scan_day"></a> [stopped\_vm\_scan\_day](#input\_stopped\_vm\_scan\_day) | The weekday, in UTC, whose scans include stopped VMs when `scan_stopped_vms` is true: Sunday to Saturday. Pick a day `schedule_cron_expression` runs on; a schedule that runs more than once a day scans them in each run that day. | `string` | `"Sunday"` | no |
