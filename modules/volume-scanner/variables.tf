@@ -62,7 +62,7 @@ variable "resource_group_name" {
 }
 
 variable "scanner_image" {
-  description = "The scanner container image. Pin a release tag to control upgrades."
+  description = "The scanner container image. To pin a release, set `scanner_version`."
   type        = string
   default     = "streamsecpublic.azurecr.io/volume-scanner:latest"
   nullable    = false
@@ -74,7 +74,7 @@ variable "scanner_image" {
 }
 
 variable "scanner_version" {
-  description = "The scanner release to run: `latest` (the default) follows each new release; a release tag such as `v0.5.62` pins that release, keeping `scanner_image`'s registry and repository."
+  description = "The scanner release to run: `latest` (the default) runs `scanner_image` as given; a release tag such as `v0.5.62` replaces its tag or digest, keeping its registry and repository."
   type        = string
   default     = "latest"
   nullable    = false
