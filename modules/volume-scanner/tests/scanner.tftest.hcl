@@ -1099,3 +1099,12 @@ run "invalid_resource_group_name_is_rejected" {
 
   expect_failures = [var.resource_group_name]
 }
+
+# No longer used: a value the old validation rejected still plans.
+run "stopped_vm_scan_day_accepts_any_value" {
+  command = plan
+
+  variables {
+    stopped_vm_scan_day = "Funday"
+  }
+}
