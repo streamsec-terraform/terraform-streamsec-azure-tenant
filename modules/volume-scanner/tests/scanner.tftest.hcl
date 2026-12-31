@@ -280,12 +280,12 @@ run "worker_environment_is_the_arm_templates_plus_kubernetes_volumes" {
   }
 }
 
-run "orchestrator_environment_is_the_arm_templates_plus_stopped_vms" {
+run "orchestrator_environment_is_the_arm_templates" {
   command = apply
 
   assert {
     condition = (
-      length(azurerm_container_app_job.orchestrator.template[0].container[0].env) == 16 &&
+      length(azurerm_container_app_job.orchestrator.template[0].container[0].env) == 14 &&
       toset([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : e.name]) == toset([
         "COLLECTOR_PROVIDER",
         "COLLECTOR_ROLE",
@@ -296,8 +296,6 @@ run "orchestrator_environment_is_the_arm_templates_plus_stopped_vms" {
         "COLLECTOR_SHARD_SIZE",
         "COLLECTOR_MAX_CONCURRENT_SHARDS",
         "COLLECTOR_WORKLOAD_KINDS",
-        "COLLECTOR_SCAN_STOPPED_VMS",
-        "COLLECTOR_STOPPED_VM_SCAN_DAY",
         "COLLECTOR_TENANT_NAME",
         "COLLECTOR_CUSTOMER_ID",
         "COLLECTOR_STREAM_SCAN_URL",
@@ -305,7 +303,7 @@ run "orchestrator_environment_is_the_arm_templates_plus_stopped_vms" {
         "COLLECTOR_STREAM_SCAN_WORKSPACE",
       ])
     )
-    error_message = "The orchestrator's environment must be exactly the ARM template's, plus COLLECTOR_SCAN_STOPPED_VMS and COLLECTOR_STOPPED_VM_SCAN_DAY."
+    error_message = "The orchestrator's environment must be exactly the ARM template's."
   }
 
   assert {
@@ -343,14 +341,6 @@ run "scan_options_default_to_the_consoles" {
       contains([for e in azurerm_container_app_job.worker.template[0].container[0].env : "${e.name}=${coalesce(e.value, "-")}"], pair)
     ])
     error_message = "Scan options must default to the console's: language packages and data volumes on, the rest off."
-  }
-
-  assert {
-    condition = alltrue([
-      for pair in ["COLLECTOR_SCAN_STOPPED_VMS=false", "COLLECTOR_STOPPED_VM_SCAN_DAY=Sunday"] :
-      contains([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : "${e.name}=${coalesce(e.value, "-")}"], pair)
-    ])
-    error_message = "Stopped VMs must be off by default, with Sunday as their scan day."
   }
 }
 
@@ -390,18 +380,25 @@ run "scan_options_reach_the_worker" {
       for pair in [
         "COLLECTOR_SHARD_SIZE=250",
         "COLLECTOR_MAX_CONCURRENT_SHARDS=25",
-        "COLLECTOR_SCAN_STOPPED_VMS=true",
-        "COLLECTOR_STOPPED_VM_SCAN_DAY=Wednesday",
       ] :
       contains([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : "${e.name}=${coalesce(e.value, "-")}"], pair)
     ])
-    error_message = "shard_size, max_concurrent_shards and the stopped-VM options must reach the orchestrator's environment."
+    error_message = "shard_size and max_concurrent_shards must reach the orchestrator's environment."
   }
 
   # The orchestrator hands the worker's environment to every execution it starts; it lists the VMs itself.
   assert {
-    condition     = [for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : e.name if startswith(e.name, "COLLECTOR_SCAN_")] == ["COLLECTOR_SCAN_STOPPED_VMS"]
-    error_message = "Scan options belong on the worker only, as in the ARM template, except the stopped-VM switch the orchestrator's VM listing reads."
+    condition     = length([for e in azurerm_container_app_job.orchestrator.template[0].container[0].env : e.name if startswith(e.name, "COLLECTOR_SCAN_")]) == 0
+    error_message = "Scan options belong on the worker only, as in the ARM template."
+  }
+
+  # scan_stopped_vms and stopped_vm_scan_day are set above: no longer used, they reach neither job.
+  assert {
+    condition = length([
+      for e in concat(azurerm_container_app_job.orchestrator.template[0].container[0].env, azurerm_container_app_job.worker.template[0].container[0].env) :
+      e.name if strcontains(e.name, "STOPPED_VM")
+    ]) == 0
+    error_message = "The stopped-VM inputs are no longer used and must not reach the scanner."
   }
 }
 
@@ -989,17 +986,6 @@ run "fractional_shard_size_is_rejected" {
   expect_failures = [var.shard_size]
 }
 
-# The scanner would fall back to Sunday on a name it can't read.
-run "stopped_vm_scan_day_rejects_a_non_weekday" {
-  command = plan
-
-  variables {
-    stopped_vm_scan_day = "Funday"
-  }
-
-  expect_failures = [var.stopped_vm_scan_day]
-}
-
 run "max_concurrent_shards_below_one_is_rejected" {
   command = plan
 
@@ -1112,4 +1098,13 @@ run "invalid_resource_group_name_is_rejected" {
   }
 
   expect_failures = [var.resource_group_name]
+}
+
+# No longer used: a value the old validation rejected still plans.
+run "stopped_vm_scan_day_accepts_any_value" {
+  command = plan
+
+  variables {
+    stopped_vm_scan_day = "Funday"
+  }
 }
